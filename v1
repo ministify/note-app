@@ -1,0 +1,939 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Clean Task App</title>
+<style>
+  /* --- Theme Variables --- */
+  :root {
+    --bg-main: #f8fafc;
+    --bg-surface: #ffffff;
+    --text-main: #0f172a;
+    --text-muted: #64748b;
+    --accent: #3b82f6;
+    --accent-light: #eff6ff;
+    --accent-gradient: linear-gradient(135deg, #3b82f6, #8b5cf6);
+    --border: #e2e8f0;
+    --danger: #ef4444;
+    --warning: #f59e0b;
+    --success: #10b981;
+    --shadow-sm: 0 1px 3px rgba(0,0,0,0.05);
+    --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.1);
+    --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.1);
+    --radius: 16px;
+    --safe-bottom: env(safe-area-inset-bottom, 20px);
+
+    /* Note Card Colors (Light Mode) */
+    --note-default: var(--bg-surface);
+    --note-yellow: #fef08a;
+    --note-blue: #bfdbfe;
+    --note-green: #bbf7d0;
+    --note-pink: #fbcfe8;
+    --note-purple: #e9d5ff;
+  }
+
+  [data-theme="dark"] {
+    --bg-main: #0f172a; --bg-surface: #1e293b;
+    --text-main: #f8fafc; --text-muted: #94a3b8;
+    --accent: #60a5fa; --accent-light: rgba(96, 165, 250, 0.1);
+    --accent-gradient: linear-gradient(135deg, #60a5fa, #a78bfa);
+    --border: #334155;
+
+    /* Note Card Colors (Dark Mode Variants) */
+    --note-default: var(--bg-surface);
+    --note-yellow: #422006;
+    --note-blue: #172554;
+    --note-green: #052e16;
+    --note-pink: #500724;
+    --note-purple: #3b0764;
+  }
+
+  [data-theme="sunset"] {
+    --bg-main: #fff7ed; --bg-surface: #ffffff;
+    --text-main: #431407; --text-muted: #9a3412;
+    --accent: #f97316; --accent-light: #fff7ed;
+    --accent-gradient: linear-gradient(135deg, #f97316, #e11d48);
+    --border: #fed7aa;
+  }
+
+  [data-theme="green"] {
+    --bg-main: #f0fdf4; --bg-surface: #ffffff;
+    --text-main: #064e3b; --text-muted: #166534;
+    --accent: #10b981; --accent-light: #ecfdf5;
+    --accent-gradient: linear-gradient(135deg, #10b981, #059669);
+    --border: #a7f3d0;
+  }
+
+  [data-theme="purple"] {
+    --bg-main: #faf5ff; --bg-surface: #ffffff;
+    --text-main: #3b0764; --text-muted: #6b21a8;
+    --accent: #a855f7; --accent-light: #faf5ff;
+    --accent-gradient: linear-gradient(135deg, #a855f7, #ec4899);
+    --border: #e9d5ff;
+  }
+
+  /* --- App Layout --- */
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  
+  body, html {
+    margin: 0; padding: 0;
+    height: 100%; width: 100%;
+    font-family: 'SF Pro Display', system-ui, -apple-system, sans-serif;
+    background: var(--bg-main); color: var(--text-main);
+    overflow: hidden; 
+  }
+
+  .app-container {
+    display: flex; flex-direction: column;
+    height: 100dvh; max-width: 600px; margin: 0 auto; 
+    background: var(--bg-main); position: relative;
+  }
+
+  /* --- Header --- */
+  .top-bar {
+    padding: 20px 20px 10px; display: grid; 
+    grid-template-columns: 1fr auto 1fr; align-items: center;
+    background: var(--bg-main); z-index: 10;
+  }
+
+  .widget-title { 
+    margin: 0; font-size: 24px; font-weight: 900; 
+    background: var(--accent-gradient); -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent; letter-spacing: -0.5px;
+    justify-self: start;
+  }
+  
+  .view-title { 
+    margin: 0; font-size: 11px; font-weight: 800; color: #ffffff; 
+    background: var(--accent); padding: 5px 14px; border-radius: 20px; 
+    text-transform: uppercase; letter-spacing: 0.5px; box-shadow: var(--shadow-sm);
+    justify-self: center;
+  }
+  
+  .theme-btn {
+    justify-self: end; background: var(--bg-surface); border: 1px solid var(--border);
+    border-radius: 50%; width: 40px; height: 40px; display: flex; 
+    justify-content: center; align-items: center; cursor: pointer;
+    box-shadow: var(--shadow-sm); color: var(--text-main); transition: transform 0.2s;
+  }
+  .theme-btn:active { transform: scale(0.9); }
+  .theme-btn svg { width: 20px; height: 20px; fill: currentColor; }
+
+  /* --- Dynamic Content Areas --- */
+  .card-area, .notes-area {
+    flex: 1; overflow-y: auto; padding: 10px 20px 100px; 
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .card-area::-webkit-scrollbar, .notes-area::-webkit-scrollbar { display: none; }
+  .card-area, .notes-area { -ms-overflow-style: none; scrollbar-width: none; }
+  
+  .notes-area { display: none; } /* Hidden by default */
+
+  .empty-state {
+    text-align: center; color: var(--text-muted); margin-top: 30px; font-size: 15px;
+  }
+
+  /* --- Note Cards System --- */
+  .notes-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px;
+  }
+
+  .note-card {
+    background: var(--note-default); border-radius: var(--radius); padding: 16px;
+    box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: 12px;
+    transition: transform 0.2s, box-shadow 0.2s, background-color 0.3s;
+    animation: slideUp 0.3s ease-out forwards;
+    border: 1px solid var(--border);
+  }
+  .note-card:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
+  .note-card.removing { opacity: 0; transform: scale(0.95); transition: 0.2s; }
+
+  .note-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .note-title {
+    font-size: 16px; font-weight: 800; outline: none; word-break: break-word; flex: 1;
+    min-height: 24px;
+  }
+  .note-title[data-placeholder]:empty:before { content: attr(data-placeholder); color: var(--text-muted); opacity: 0.6; }
+  
+  .note-content {
+    font-size: 14px; line-height: 1.6; outline: none; word-break: break-word; flex: 1;
+    min-height: 60px; color: var(--text-main);
+  }
+  .note-content[data-placeholder]:empty:before { content: attr(data-placeholder); color: var(--text-muted); opacity: 0.6; }
+
+  .note-footer { display: flex; justify-content: space-between; align-items: center; margin-top: auto; border-top: 1px dashed rgba(0,0,0,0.1); padding-top: 10px; }
+  [data-theme="dark"] .note-footer { border-top-color: rgba(255,255,255,0.1); }
+  
+  .color-picker { display: flex; gap: 6px; }
+  .color-dot {
+    width: 16px; height: 16px; border-radius: 50%; cursor: pointer;
+    border: 1px solid rgba(0,0,0,0.1); transition: transform 0.1s;
+  }
+  [data-theme="dark"] .color-dot { border-color: rgba(255,255,255,0.2); }
+  .color-dot:active { transform: scale(0.8); }
+  
+  .dot-default { background: var(--bg-surface); }
+  .dot-yellow { background: var(--note-yellow); }
+  .dot-blue { background: var(--note-blue); }
+  .dot-green { background: var(--note-green); }
+  .dot-pink { background: var(--note-pink); }
+  .dot-purple { background: var(--note-purple); }
+
+  .note-date { font-size: 11px; font-weight: 600; color: var(--text-muted); }
+
+  .btn-add-inline {
+    width: 100%; padding: 14px; border-radius: var(--radius);
+    border: 2px dashed var(--accent); background: var(--accent-light);
+    color: var(--accent); font-weight: 700; font-size: 15px;
+    display: flex; justify-content: center; align-items: center; gap: 8px;
+    cursor: pointer; transition: transform 0.1s; margin-bottom: 5px; flex-shrink: 0;
+  }
+  .btn-add-inline:active { transform: scale(0.98); }
+  .btn-add-inline svg { width: 18px; height: 18px; fill: currentColor; }
+
+  /* --- Task Cards (Collapsible) --- */
+  .tw-task {
+    background: var(--bg-surface); padding: 16px; border-radius: var(--radius); 
+    box-shadow: var(--shadow-md); position: relative; overflow: hidden;
+    animation: slideUp 0.3s ease-out forwards; transition: background-color 0.2s;
+  }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+  .tw-task.removing { opacity: 0; transform: scale(0.95); transition: 0.2s; }
+
+  .status-dot { position: absolute; top: 18px; right: 16px; width: 10px; height: 10px; border-radius: 50%; }
+  .tw-task[data-status="todo"] .status-dot { background: var(--danger); }
+  .tw-task[data-status="inprogress"] .status-dot { background: var(--warning); }
+  .tw-task[data-status="done"] .status-dot { background: var(--success); }
+  .tw-task[data-type="checklist"] .status-dot { background: var(--accent); }
+  .tw-task[data-status="done"] { opacity: 0.6; }
+  .tw-task[data-status="done"] .tw-task-text { text-decoration: line-through; color: var(--text-muted); }
+
+  .tw-task-summary { display: flex; flex-direction: column; gap: 8px; cursor: pointer; }
+  .tw-task-top { display: flex; justify-content: space-between; align-items: center; padding-right: 20px; }
+  .tw-badge-group { display: flex; gap: 8px; align-items: center; }
+  .tw-badge { font-size: 11px; padding: 4px 10px; border-radius: 20px; font-weight: 700; background: var(--bg-main); color: var(--text-muted); }
+  .prio-badge { cursor: pointer; user-select: none; transition: transform 0.1s; }
+  .prio-badge:active { transform: scale(0.9); }
+  
+  .tw-pin-indicator { color: var(--accent); display: flex; align-items: center; }
+  .tw-pin-indicator svg { width: 14px; height: 14px; fill: currentColor; }
+
+  .tw-chevron { color: var(--text-muted); transition: transform 0.3s ease; display: flex; align-items: center; }
+  .tw-chevron svg { width: 20px; height: 20px; fill: currentColor; }
+  .tw-task.expanded .tw-chevron { transform: rotate(180deg); }
+
+  .tw-task-text { font-size: 16px; line-height: 1.5; font-weight: 500; outline: none; word-break: break-word; padding: 2px 0; }
+
+  .timer-group { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+  .task-timer, .task-appt { font-size: 12px; font-weight: 800; display: flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 12px; transition: color 0.3s, background 0.3s; }
+  .task-timer { color: var(--text-muted); background: var(--bg-main); }
+  .task-appt { color: var(--accent); background: var(--accent-light); }
+  .task-timer svg, .task-appt svg { width: 12px; height: 12px; fill: currentColor; }
+  
+  .task-timer.warning, .task-appt.warning { color: var(--warning); background: rgba(245, 158, 11, 0.1); }
+  .task-timer.danger, .task-appt.danger { color: var(--danger); background: rgba(239, 68, 68, 0.1); animation: pulse 1s infinite; }
+  .task-appt.overdue { color: var(--danger); background: rgba(239, 68, 68, 0.1); animation: none; border: 1px solid var(--danger); }
+  @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.03); } 100% { transform: scale(1); } }
+
+  .tw-task-body { display: none; flex-direction: column; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); animation: fadeIn 0.2s ease-out forwards; }
+  .tw-task.expanded .tw-task-body { display: flex; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+
+  .task-checklist { display: flex; flex-direction: column; gap: 8px; padding-left: 4px; }
+  .checklist-item { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; color: var(--text-main); cursor: pointer; }
+  .checklist-item input[type="checkbox"] { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+  .checklist-item.done span { text-decoration: line-through; color: var(--text-muted); }
+
+  .tw-task-actions { display: flex; justify-content: space-between; align-items: center; }
+  .action-group { display: flex; gap: 12px; }
+  
+  .icon-btn { background: none; border: none; padding: 6px; border-radius: 8px; color: var(--text-muted); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.2s; }
+  .icon-btn:hover { background: var(--bg-main); color: var(--text-main); }
+  .icon-btn.active { color: var(--accent); }
+  .icon-btn svg { width: 18px; height: 18px; fill: currentColor; }
+  
+  .action-btn { width: 32px; height: 32px; border-radius: 50%; background: var(--bg-main); display: flex; align-items: center; justify-content: center; border: 1px solid var(--border); color: var(--text-main); cursor: pointer; transition: transform 0.1s; }
+  .action-btn svg { width: 16px; height: 16px; fill: currentColor; }
+  .action-btn:active { transform: scale(0.9); }
+
+  /* --- Bottom Navigation --- */
+  .bottom-nav {
+    position: absolute; bottom: 0; left: 0; right: 0; background: var(--bg-surface); 
+    border-top: 1px solid var(--border); display: flex; justify-content: space-between; 
+    align-items: center; padding: 10px 5px calc(10px + var(--safe-bottom));
+    box-shadow: 0 -4px 20px rgba(0,0,0,0.05); z-index: 20;
+  }
+
+  .nav-item {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px;
+    background: none; border: none; color: var(--text-muted); font-size: 11px; 
+    font-weight: 700; cursor: pointer; padding: 8px 0; border-radius: 12px; 
+    transition: transform 0.1s, background-color 0.2s, color 0.2s;
+  }
+  .nav-item:active { transform: scale(0.92); background-color: rgba(100, 116, 139, 0.1); }
+  [data-theme="dark"] .nav-item:active { background-color: rgba(255,255,255,0.05); }
+
+  .nav-item.active { color: var(--accent); }
+  .nav-item svg { width: 22px; height: 22px; fill: currentColor; transition: transform 0.2s; }
+  .nav-item.active svg { transform: translateY(-2px); }
+
+  .fab-add {
+    background: var(--accent); color: white; width: 44px; height: 44px; border-radius: 50%;
+    display: flex; justify-content: center; align-items: center; border: none; 
+    box-shadow: var(--shadow-md); cursor: pointer; transition: transform 0.2s; margin-bottom: 4px;
+  }
+  .fab-add svg { width: 20px; height: 20px; fill: currentColor; }
+  .nav-item:active .fab-add { transform: scale(0.95); }
+
+  /* --- Slide-up Bottom Sheet --- */
+  .bottom-sheet-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.4); z-index: 30; opacity: 0; pointer-events: none; transition: 0.3s; backdrop-filter: blur(2px); }
+  .bottom-sheet-overlay.active { opacity: 1; pointer-events: auto; }
+
+  .bottom-sheet { position: absolute; bottom: 0; left: 0; right: 0; background: var(--bg-surface); border-radius: 24px 24px 0 0; padding: 24px 24px calc(24px + var(--safe-bottom)); transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.1); z-index: 40; box-shadow: 0 -10px 25px rgba(0,0,0,0.1); max-height: 90dvh; overflow-y: auto; }
+  .bottom-sheet.active { transform: translateY(0); }
+
+  .sheet-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+  .sheet-header h3 { margin: 0; font-size: 18px; font-weight: 800; }
+  
+  .close-sheet { background: var(--bg-main); border: none; width: 32px; height: 32px; border-radius: 50%; display: flex; justify-content: center; align-items: center; color: var(--text-muted); cursor: pointer; transition: transform 0.1s; }
+  .close-sheet:active { transform: scale(0.9); }
+  .close-sheet svg { width: 14px; height: 14px; fill: currentColor; }
+
+  .input-clean { width: 100%; border: none; border-bottom: 2px solid var(--border); padding: 10px 0; font-size: 18px; background: transparent; color: var(--text-main); outline: none; margin-bottom: 20px; }
+  .input-clean:focus { border-color: var(--accent); }
+
+  .sheet-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+  .sheet-controls select, .sheet-controls input { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-main); color: var(--text-main); outline: none; font-weight: 600; font-family: inherit; }
+  .duration-group { display: flex; gap: 8px; grid-column: 1 / -1;}
+  .duration-group input { flex: 1; min-width: 0; }
+  .duration-group select { flex: 1; min-width: 0; }
+  .full-width { grid-column: 1 / -1; }
+
+  .modal-checklist-section { margin-bottom: 24px; display: none; }
+  .modal-checklist-input-group { display: flex; gap: 8px; margin-bottom: 12px; }
+  .modal-checklist-input-group input { flex: 1; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-main); color: var(--text-main); outline: none; font-size: 14px; }
+  .modal-checklist-input-group button { background: var(--accent); color: white; border: none; border-radius: 10px; width: 40px; font-weight: bold; font-size: 18px; cursor: pointer; display: grid; place-items: center; }
+  .modal-checklist-items { display: flex; flex-direction: column; gap: 6px; }
+  .modal-checklist-item { display: flex; justify-content: space-between; align-items: center; background: var(--bg-main); padding: 8px 12px; border-radius: 8px; font-size: 14px; }
+  .modal-checklist-item button { background: none; border: none; color: var(--danger); cursor: pointer; font-size: 16px; }
+
+  .btn-submit { width: 100%; padding: 16px; border-radius: 16px; border: none; background: var(--accent); color: white; font-size: 16px; font-weight: 700; cursor: pointer; transition: transform 0.1s; }
+  .btn-submit:active { transform: scale(0.98); }
+</style>
+</head>
+<body>
+
+<div class="app-container">
+  
+  <header class="top-bar">
+    <h1 class="widget-title">Rems</h1>
+    <h2 class="view-title" id="view-title">Tasks</h2>
+    <button class="theme-btn" onclick="cycleTheme()" id="theme-icon" title="Toggle Theme"></button>
+  </header>
+
+  <main class="card-area" id="card-area"></main>
+  
+  <main class="notes-area" id="notes-area">
+    <button class="btn-add-inline" onclick="addNote()" id="btn-add-note">
+      <svg viewBox="0 0 24 24"><path d="M19 11h-6V5h-2v6H5v2h6v6h2v-6h6z"/></svg> Create New Note
+    </button>
+    <div class="notes-grid" id="notes-grid"></div>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-item active" onclick="switchTab('tasks')" id="tab-tasks">
+      <svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg> Tasks
+    </button>
+    <button class="nav-item" onclick="switchTab('notes')" id="tab-notes">
+      <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.103 0-2 .897-2 2v14c0 1.103.897 2 2 2h14c1.103 0 2-.897 2-2V5c0-1.103-.897-2-2-2zm0 16H5V5h14v14z"/><path d="M7 7h10v2H7zm0 4h7v2H7z"/></svg> Notes
+    </button>
+    
+    <button class="nav-item" onclick="toggleSheet(true, 'task')" id="tab-add">
+      <div class="fab-add"><svg viewBox="0 0 24 24"><path d="M19 11h-6V5h-2v6H5v2h6v6h2v-6h6z"/></svg></div>
+    </button>
+    
+    <button class="nav-item" onclick="switchTab('done')" id="tab-done">
+      <svg viewBox="0 0 24 24"><path d="m10 15.586-3.293-3.293-1.414 1.414L10 18.414l9.707-9.707-1.414-1.414z"/></svg> Done
+    </button>
+    
+    <button class="nav-item" onclick="switchTab('checklists')" id="tab-checklists">
+      <svg viewBox="0 0 24 24"><path d="M4 6h2v2H4zm0 5h2v2H4zm0 5h2v2H4zm4-5h12v2H8zm0-5h12v2H8zm0 10h12v2H8z"/></svg> Lists
+    </button>
+  </nav>
+
+  <div class="bottom-sheet-overlay" id="sheet-overlay" onclick="toggleSheet(false)"></div>
+  <div class="bottom-sheet" id="bottom-sheet">
+    <div class="sheet-header">
+      <h3 id="sheet-title">New Task</h3>
+      <button class="close-sheet" onclick="toggleSheet(false)">
+        <svg viewBox="0 0 24 24"><path d="m16.192 6.344-4.243 4.242-4.242-4.242-1.414 1.414L10.535 12l-4.242 4.242 1.414 1.414 4.242-4.242 4.243 4.242 1.414-1.414L13.364 12l4.242-4.242z"/></svg>
+      </button>
+    </div>
+    
+    <input type="text" id="task-input" class="input-clean" placeholder="What needs to be done?">
+    
+    <div class="modal-checklist-section" id="modal-checklist-section">
+      <div class="modal-checklist-input-group">
+        <input type="text" id="subtask-input" placeholder="Add a checklist item...">
+        <button onclick="addModalSubtask()">+</button>
+      </div>
+      <div class="modal-checklist-items" id="modal-checklist-list"></div>
+    </div>
+
+    <div class="sheet-controls" id="modal-timer-section">
+      <div class="duration-group">
+        <input type="number" id="task-duration-val" placeholder="Duration" min="1">
+        <select id="task-duration-unit">
+          <option value="minutes">Minutes</option>
+          <option value="hours">Hours</option>
+          <option value="days">Days</option>
+          <option value="weeks">Weeks</option>
+          <option value="months">Months</option>
+          <option value="years">Years</option>
+        </select>
+      </div>
+      <input type="datetime-local" class="full-width" id="task-appointment" title="Set Appointment">
+    </div>
+
+    <div class="sheet-controls">
+      <select id="task-tag">
+        <option value="Dev">Dev</option>
+        <option value="Design">Design</option>
+        <option value="Content">Content</option>
+        <option value="Admin">Admin</option>
+      </select>
+      <select id="task-priority">
+        <option value="High">High Prio</option>
+        <option value="Medium" selected>Med Prio</option>
+        <option value="Low">Low Prio</option>
+      </select>
+    </div>
+    
+    <button class="btn-submit" onclick="addTask()">Save Entry</button>
+  </div>
+
+</div>
+
+<script>
+  let audioCtx = null;
+  const initAudio = () => { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); };
+  document.body.addEventListener('click', initAudio, { once: true });
+  document.body.addEventListener('touchstart', initAudio, { once: true });
+
+  const playAlarmSound = () => {
+    if (!audioCtx) initAudio();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const playBeep = (startTime) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.type = 'sine'; osc.frequency.setValueAtTime(880, startTime); 
+      gain.gain.setValueAtTime(1, startTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.3);
+      osc.start(startTime); osc.stop(startTime + 0.3);
+    };
+    const now = audioCtx.currentTime;
+    playBeep(now); playBeep(now + 0.2); 
+  };
+
+  const svgs = {
+    sun: '<svg viewBox="0 0 24 24"><path d="M6.995 12c0 2.761 2.246 5.007 5.007 5.007s5.007-2.246 5.007-5.007-2.246-5.007-5.007-5.007S6.995 9.239 6.995 12zM11 19h2v3h-2zm0-17h2v3h-2zm-9 9h3v2H2zm17 0h3v2h-3zM5.637 19.778l-1.414-1.414 2.121-2.121 1.414 1.414zM16.242 6.344l2.122-2.122 1.414 1.414-2.122 2.122zM6.344 7.759 4.223 5.637l1.415-1.414 2.12 2.122zm13.434 10.605-1.414 1.414-2.122-2.122 1.414-1.414z"/></svg>',
+    moon: '<svg viewBox="0 0 24 24"><path d="M12 11.807A9.002 9.002 0 0 1 10.049 2a9.942 9.942 0 0 0-5.12 2.735c-3.905 3.905-3.905 10.237 0 14.142 3.906 3.906 10.237 3.905 14.143 0a9.946 9.946 0 0 0 2.735-5.119A9.003 9.003 0 0 1 12 11.807z"/></svg>',
+    pin: '<svg viewBox="0 0 24 24"><path d="M15 11.586V6h2V4a2 2 0 0 0-2-2H9a2 2 0 0 0-2 2v2h2v5.586l-2.707 1.707A.996.996 0 0 0 6 14v2h5v5l1 2 1-2v-5h5v-2a.996.996 0 0 0-.293-.707L15 11.586z"/></svg>',
+    trash: '<svg viewBox="0 0 24 24"><path d="M6 7H5v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7H6zm4 12H8v-9h2v9zm6 0h-2v-9h2v9zm.618-15L15 2H9L7.382 4H3v2h18V4z"/></svg>',
+    play: '<svg viewBox="0 0 24 24"><path d="M7 6v12l10-6z"/></svg>',
+    check: '<svg viewBox="0 0 24 24"><path d="m10 15.586-3.293-3.293-1.414 1.414L10 18.414l9.707-9.707-1.414-1.414z"/></svg>',
+    revert: '<svg viewBox="0 0 24 24"><path d="M12 5c-3.859 0-7 3.141-7 7s3.141 7 7 7 7-3.141 7-7h-2c0 2.757-2.243 5-5 5s-5-2.243-5-5 2.243-5 5-5v3l4-4-4-4v3z"/></svg>',
+    clock: '<svg viewBox="0 0 24 24"><path d="M12 2C6.486 2 2 6.486 2 12s4.486 10 10 10 10-4.486 10-10S17.514 2 12 2zm0 18c-4.411 0-8-3.589-8-8s3.589-8 8-8 8 3.589 8 8-3.589 8-8 8z"/><path d="M13 7h-2v6h6v-2h-4z"/></svg>',
+    calendar: '<svg viewBox="0 0 24 24"><path d="M19 4h-2V2h-2v2H9V2H7v2H5c-1.103 0-2 .897-2 2v14c0 1.103.897 2 2 2h14c1.103 0 2-.897 2-2V6c0-1.103-.897-2-2-2zM5 20V9h14v11H5z"/></svg>',
+    plus: '<svg viewBox="0 0 24 24"><path d="M19 11h-6V5h-2v6H5v2h6v6h2v-6h6z"/></svg>',
+    chevron: '<svg viewBox="0 0 24 24"><path d="M16.293 9.293 12 13.586 7.707 9.293l-1.414 1.414L12 16.414l5.707-5.707z"/></svg>'
+  };
+
+  let currentTab = 'tasks';
+  let activeTimerTasks = [];
+  let activeApptTasks = [];
+  let tempChecklist = [];
+  let currentSheetMode = 'task'; 
+  let expandedTasks = new Set(); 
+
+  const themes = ['light', 'dark', 'sunset', 'green', 'purple'];
+  
+  const cycleTheme = () => {
+    let current = localStorage.getItem('clean-theme') || 'light';
+    let nextIndex = (themes.indexOf(current) + 1) % themes.length;
+    let nextTheme = themes[nextIndex];
+    document.documentElement.setAttribute('data-theme', nextTheme);
+    document.getElementById('theme-icon').innerHTML = (nextTheme === 'dark' || nextTheme === 'purple') ? svgs.moon : svgs.sun;
+    localStorage.setItem('clean-theme', nextTheme);
+  };
+
+  let savedTheme = localStorage.getItem('clean-theme') || 'light';
+  document.documentElement.setAttribute('data-theme', savedTheme);
+  document.getElementById('theme-icon').innerHTML = (savedTheme === 'dark' || savedTheme === 'purple') ? svgs.moon : svgs.sun;
+
+  // --- DB Setup ---
+  const dbName = 'CleanTaskDB';
+  let db;
+
+  const initDB = () => {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open(dbName, 6); // Version 6 for Notes store
+      request.onerror = () => reject('DB Error');
+      request.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains('tasks')) db.createObjectStore('tasks', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('notes')) db.createObjectStore('notes', { keyPath: 'id' });
+      };
+      request.onsuccess = (e) => { db = e.target.result; resolve(); };
+    });
+  };
+
+  const dbOp = (storeName, type, action) => {
+    return new Promise(resolve => {
+      const tx = db.transaction(storeName, type);
+      const req = action(tx.objectStore(storeName));
+      if(req) req.onsuccess = () => resolve(req.result);
+      else tx.oncomplete = () => resolve();
+    });
+  };
+
+  const switchTab = (tab) => {
+    currentTab = tab;
+    // Reset nav buttons
+    document.getElementById('tab-tasks').classList.remove('active');
+    document.getElementById('tab-notes').classList.remove('active');
+    document.getElementById('tab-done').classList.remove('active');
+    document.getElementById('tab-checklists').classList.remove('active');
+    
+    document.getElementById(`tab-${tab}`).classList.add('active');
+    
+    const titles = { 'tasks': 'Tasks', 'notes': 'Notes', 'done': 'Completed', 'checklists': 'Checklists' };
+    document.getElementById('view-title').innerText = titles[tab];
+
+    // Toggle Content Areas
+    if (tab === 'notes') {
+      document.getElementById('card-area').style.display = 'none';
+      document.getElementById('notes-area').style.display = 'flex';
+      renderNotes();
+    } else {
+      document.getElementById('notes-area').style.display = 'none';
+      document.getElementById('card-area').style.display = 'flex';
+      renderTasks();
+    }
+  };
+
+  // --- NOTES SYSTEM ---
+  const renderNotes = async () => {
+    const notes = await dbOp('notes', 'readonly', store => store.getAll());
+    const grid = document.getElementById('notes-grid');
+    grid.innerHTML = '';
+    
+    if (notes.length === 0) {
+      grid.innerHTML = `<div class="empty-state" style="grid-column: 1/-1">No notes yet. Click the button above to create one!</div>`;
+      return;
+    }
+
+    notes.sort((a,b) => b.id - a.id).forEach(note => {
+      const el = document.createElement('div');
+      el.className = 'note-card';
+      el.style.backgroundColor = `var(--note-${note.color})`;
+      
+      const d = new Date(note.id);
+      const dateStr = `${d.toLocaleString('default', {month:'short'})} ${d.getDate()}`;
+
+      el.innerHTML = `
+        <div class="note-header">
+          <div class="note-title" contenteditable="true" data-placeholder="Note Title" 
+               onblur="updateNote(${note.id}, 'title', this.innerText)">${note.title}</div>
+          <button class="icon-btn" onclick="deleteNote(${note.id})" title="Delete Note">${svgs.trash}</button>
+        </div>
+        <div class="note-content" contenteditable="true" data-placeholder="Start typing..." 
+             onblur="updateNote(${note.id}, 'content', this.innerText)">${note.content}</div>
+        <div class="note-footer">
+          <div class="color-picker">
+            <div class="color-dot dot-default" onclick="changeNoteColor(${note.id}, 'default')"></div>
+            <div class="color-dot dot-yellow" onclick="changeNoteColor(${note.id}, 'yellow')"></div>
+            <div class="color-dot dot-blue" onclick="changeNoteColor(${note.id}, 'blue')"></div>
+            <div class="color-dot dot-green" onclick="changeNoteColor(${note.id}, 'green')"></div>
+            <div class="color-dot dot-pink" onclick="changeNoteColor(${note.id}, 'pink')"></div>
+            <div class="color-dot dot-purple" onclick="changeNoteColor(${note.id}, 'purple')"></div>
+          </div>
+          <span class="note-date">${dateStr}</span>
+        </div>
+      `;
+      grid.appendChild(el);
+    });
+  };
+
+  const addNote = async () => {
+    await dbOp('notes', 'readwrite', store => store.put({
+      id: Date.now(),
+      title: '',
+      content: '',
+      color: 'default'
+    }));
+    renderNotes();
+  };
+
+  const updateNote = async (id, field, value) => {
+    await dbOp('notes', 'readwrite', store => {
+      const req = store.get(id);
+      req.onsuccess = () => {
+        if(req.result) {
+          req.result[field] = value;
+          store.put(req.result);
+        }
+      };
+    });
+  };
+
+  const changeNoteColor = async (id, color) => {
+    await dbOp('notes', 'readwrite', store => {
+      const req = store.get(id);
+      req.onsuccess = () => {
+        if(req.result) {
+          req.result.color = color;
+          store.put(req.result);
+        }
+      };
+    });
+    renderNotes();
+  };
+
+  const deleteNote = async (id) => {
+    await dbOp('notes', 'readwrite', store => store.delete(id));
+    renderNotes();
+  };
+
+  // --- TASKS SYSTEM ---
+  const toggleTaskExpand = (id) => {
+    const el = document.querySelector(`.tw-task[data-id="${id}"]`);
+    if (!el) return;
+    if (expandedTasks.has(id)) {
+      expandedTasks.delete(id); el.classList.remove('expanded');
+    } else {
+      expandedTasks.add(id); el.classList.add('expanded');
+    }
+  };
+
+  const toggleSheet = (show, mode = 'task') => {
+    if (show) currentSheetMode = mode; 
+    document.getElementById('sheet-overlay').classList.toggle('active', show);
+    document.getElementById('bottom-sheet').classList.toggle('active', show);
+    
+    if(show) {
+      document.getElementById('task-duration-val').value = '';
+      document.getElementById('task-duration-unit').value = 'minutes';
+      document.getElementById('task-appointment').value = '';
+      tempChecklist = []; renderModalChecklist();
+      
+      const isChecklist = (currentSheetMode === 'checklist');
+      document.getElementById('sheet-title').innerText = isChecklist ? 'New Checklist' : 'New Task';
+      document.getElementById('task-input').placeholder = isChecklist ? 'Checklist Title...' : 'What needs to be done?';
+      
+      document.getElementById('modal-checklist-section').style.display = isChecklist ? 'block' : 'none';
+      document.getElementById('modal-timer-section').style.display = isChecklist ? 'none' : 'grid';
+      setTimeout(() => document.getElementById('task-input').focus(), 300);
+    }
+  };
+
+  const addModalSubtask = () => {
+    const input = document.getElementById('subtask-input');
+    const text = input.value.trim();
+    if(text) { tempChecklist.push({ text: text, done: false }); input.value = ''; renderModalChecklist(); }
+  };
+
+  const removeModalSubtask = (index) => { tempChecklist.splice(index, 1); renderModalChecklist(); };
+
+  const renderModalChecklist = () => {
+    const container = document.getElementById('modal-checklist-list');
+    container.innerHTML = tempChecklist.map((item, index) => `
+      <div class="modal-checklist-item"><span>${item.text}</span><button onclick="removeModalSubtask(${index})">×</button></div>
+    `).join('');
+  };
+
+  document.getElementById('subtask-input').addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); addModalSubtask(); }
+  });
+
+  const createTaskCard = (task) => {
+    const el = document.createElement('div');
+    el.className = `tw-task ${expandedTasks.has(task.id) ? 'expanded' : ''}`;
+    el.dataset.type = task.type || 'task'; 
+    el.dataset.id = task.id;
+    
+    let nextStatusIcon = '', nextStatusAction = '';
+    if(task.status === 'todo') { nextStatusIcon = svgs.play; nextStatusAction = 'inprogress'; }
+    else if(task.status === 'inprogress') { nextStatusIcon = svgs.check; nextStatusAction = 'done'; }
+    else { nextStatusIcon = svgs.revert; nextStatusAction = 'todo'; }
+
+    const pColor = task.priority === 'High' ? 'var(--danger)' : task.priority === 'Medium' ? 'var(--warning)' : 'inherit';
+    
+    let timerHTML = '';
+    if (task.durationMs || task.appointment) {
+      timerHTML = `<div class="timer-group">`;
+      if (task.appointment) {
+        timerHTML += `<div class="task-appt" id="appt-${task.id}">${svgs.calendar} <span class="time-text">Checking...</span></div>`;
+      }
+      if (task.durationMs) {
+        const initialText = task.startedAt ? "..." : task.durationText;
+        timerHTML += `<div class="task-timer" id="timer-${task.id}">${svgs.clock} <span class="time-text">${initialText}</span></div>`;
+      }
+      timerHTML += `</div>`;
+    }
+
+    let checklistHTML = '';
+    if (task.checklist && task.checklist.length > 0) {
+      checklistHTML = `<div class="task-checklist">`;
+      task.checklist.forEach((item, index) => {
+        checklistHTML += `
+          <label class="checklist-item ${item.done ? 'done' : ''}">
+            <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleChecklistItem(${task.id}, ${index})">
+            <span onclick="event.stopPropagation()">${item.text}</span>
+          </label>
+        `;
+      });
+      checklistHTML += `</div>`;
+    }
+
+    let actionBtnHtml = '';
+    if (task.type !== 'checklist') {
+       actionBtnHtml = `<button class="action-btn" onclick="updateStatus(${task.id}, '${nextStatusAction}')">${nextStatusIcon}</button>`;
+    }
+
+    el.innerHTML = `
+      <div class="status-dot"></div>
+      <div class="tw-task-summary" onclick="toggleTaskExpand(${task.id})">
+        <div class="tw-task-top">
+          <div class="tw-badge-group">
+            <span class="tw-badge">${task.tag}</span>
+            <span class="tw-badge prio-badge" style="color: ${pColor}" onclick="event.stopPropagation(); cyclePriority(${task.id})">${task.priority}</span>
+            ${task.pinned ? `<div class="tw-pin-indicator">${svgs.pin}</div>` : ''}
+          </div>
+          <div class="tw-chevron">${svgs.chevron}</div>
+        </div>
+        <div class="tw-task-text" contenteditable="true" spellcheck="false" onclick="event.stopPropagation()" onblur="updateText(${task.id}, this.innerText)">${task.text}</div>
+        ${timerHTML}
+      </div>
+      <div class="tw-task-body">
+        ${checklistHTML}
+        <div class="tw-task-actions" style="${task.type === 'checklist' ? 'justify-content: flex-end;' : ''}">
+          <div class="action-group">
+            <button class="icon-btn ${task.pinned ? 'active' : ''}" onclick="togglePin(${task.id})">${svgs.pin}</button>
+            <button class="icon-btn" onclick="deleteTask(${task.id}, this)">${svgs.trash}</button>
+          </div>
+          ${actionBtnHtml}
+        </div>
+      </div>
+    `;
+    return el;
+  };
+
+  const renderTasks = async () => {
+    const tasks = await dbOp('tasks', 'readonly', store => store.getAll());
+    const area = document.getElementById('card-area');
+    
+    // Make sure we clear the area
+    area.innerHTML = '';
+
+    let filtered;
+    if (currentTab === 'checklists') {
+      filtered = tasks.filter(t => t.type === 'checklist');
+      const addChecklistBtn = document.createElement('button');
+      addChecklistBtn.className = 'btn-add-inline';
+      addChecklistBtn.innerHTML = `${svgs.plus} Create New Checklist`;
+      addChecklistBtn.onclick = () => toggleSheet(true, 'checklist');
+      area.appendChild(addChecklistBtn);
+    } else if (currentTab === 'tasks') {
+      filtered = tasks.filter(t => (t.status === 'todo' || t.status === 'inprogress') && t.type !== 'checklist');
+    } else if (currentTab === 'done') {
+      filtered = tasks.filter(t => t.status === 'done' && t.type !== 'checklist');
+    }
+
+    if (filtered) {
+      filtered.sort((a, b) => {
+        if (a.pinned !== b.pinned) return b.pinned - a.pinned;
+        const pW = { 'High': 3, 'Medium': 2, 'Low': 1 };
+        if (pW[a.priority] !== pW[b.priority]) return pW[b.priority] - pW[a.priority];
+        return b.id - a.id;
+      });
+
+      activeTimerTasks = filtered.filter(t => t.status === 'inprogress' && t.durationMs && t.startedAt);
+      activeApptTasks = filtered.filter(t => t.appointment && t.status !== 'done'); 
+
+      if (filtered.length === 0) {
+        area.insertAdjacentHTML('beforeend', `<div class="empty-state">No entries here. You're all caught up!</div>`);
+        return;
+      }
+
+      filtered.forEach(task => area.appendChild(createTaskCard(task)));
+    }
+  };
+
+  const formatTimeLeft = (ms) => {
+    if (ms <= 0) return "00:00";
+    const days = Math.floor(ms / (1000 * 60 * 60 * 24));
+    const hours = Math.floor((ms / (1000 * 60 * 60)) % 24);
+    const mins = Math.floor((ms / 1000 / 60) % 60);
+    const secs = Math.floor((ms / 1000) % 60);
+
+    if (days > 0) return `${days}d ${hours}h`;
+    if (hours > 0) return `${hours}h ${mins}m`;
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  setInterval(() => {
+    const now = Date.now();
+
+    if (currentTab === 'tasks') {
+      activeTimerTasks.forEach(task => {
+        const el = document.getElementById(`timer-${task.id}`);
+        if (!el) return;
+        const remainingMs = task.durationMs - (now - task.startedAt);
+        const textSpan = el.querySelector('.time-text');
+
+        if (remainingMs <= 0) {
+          textSpan.innerText = "Time's Up!"; el.className = 'task-timer danger';
+          if (!task.alarmPlayed) {
+            playAlarmSound(); task.alarmPlayed = true;
+            dbOp('tasks', 'readwrite', store => {
+              const req = store.get(task.id);
+              req.onsuccess = () => { if(req.result){ req.result.alarmPlayed = true; store.put(req.result); } };
+            });
+          }
+        } else {
+          textSpan.innerText = formatTimeLeft(remainingMs);
+          if (remainingMs <= 60000) el.className = 'task-timer danger';
+          else if (remainingMs <= task.durationMs * 0.2) el.className = 'task-timer warning';
+          else el.className = 'task-timer';
+        }
+      });
+    }
+
+    activeApptTasks.forEach(task => {
+      const el = document.getElementById(`appt-${task.id}`);
+      if (!el) return;
+      const diffMs = task.appointment - now;
+      const textSpan = el.querySelector('.time-text');
+
+      if (diffMs <= 0) {
+        textSpan.innerText = "Overdue"; el.className = 'task-appt overdue';
+      } else {
+        textSpan.innerText = `In ${formatTimeLeft(diffMs)}`;
+        const days = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+        const hours = Math.floor((diffMs / (1000 * 60 * 60)) % 24);
+        const mins = Math.floor((diffMs / 1000 / 60) % 60);
+        if (days === 0 && hours === 0 && mins < 5) el.className = 'task-appt danger'; 
+        else if (days === 0 && hours < 1) el.className = 'task-appt warning'; 
+        else el.className = 'task-appt';
+      }
+    });
+  }, 1000);
+
+  const addTask = async () => {
+    const input = document.getElementById('task-input');
+    const text = input.value.trim();
+    if (!text) return;
+
+    const isChecklist = (currentSheetMode === 'checklist');
+    const durationVal = parseInt(document.getElementById('task-duration-val').value);
+    const durationUnit = document.getElementById('task-duration-unit').value;
+    const apptInput = document.getElementById('task-appointment');
+    
+    let durationMs = null; let durationText = null;
+
+    if (!isChecklist && durationVal > 0) {
+      const multipliers = {
+        minutes: 60 * 1000, hours: 60 * 60 * 1000, days: 24 * 60 * 60 * 1000,
+        weeks: 7 * 24 * 60 * 60 * 1000, months: 30 * 24 * 60 * 60 * 1000, years: 365 * 24 * 60 * 60 * 1000
+      };
+      durationMs = durationVal * multipliers[durationUnit];
+      durationText = `${durationVal} ${durationUnit.charAt(0).toUpperCase() + durationUnit.slice(1)}`;
+    }
+
+    const appointmentTime = (!isChecklist && apptInput.value) ? new Date(apptInput.value).getTime() : null;
+    
+    await dbOp('tasks', 'readwrite', store => store.put({
+      id: Date.now(), type: isChecklist ? 'checklist' : 'task', text: text,
+      status: isChecklist ? 'checklist' : 'todo', tag: document.getElementById('task-tag').value,
+      priority: document.getElementById('task-priority').value, durationMs: durationMs,
+      durationText: durationText, appointment: appointmentTime,
+      checklist: isChecklist ? [...tempChecklist] : [], startedAt: null, alarmPlayed: false, pinned: false
+    }));
+    
+    input.value = ''; toggleSheet(false);
+    if (isChecklist && currentTab !== 'checklists') switchTab('checklists');
+    else if (!isChecklist && currentTab !== 'tasks') switchTab('tasks');
+    else renderTasks();
+  };
+
+  const toggleChecklistItem = async (taskId, itemIndex) => {
+    await dbOp('tasks', 'readwrite', store => {
+      const req = store.get(taskId);
+      req.onsuccess = () => {
+        if(req.result && req.result.checklist) {
+          req.result.checklist[itemIndex].done = !req.result.checklist[itemIndex].done; store.put(req.result);
+        }
+      };
+    });
+    renderTasks(); 
+  };
+
+  const cyclePriority = async (id) => {
+    const priorities = ['Low', 'Medium', 'High'];
+    await dbOp('tasks', 'readwrite', store => {
+      const req = store.get(id);
+      req.onsuccess = () => {
+        if (req.result) {
+          let currIdx = priorities.indexOf(req.result.priority);
+          req.result.priority = priorities[(currIdx + 1) % 3]; store.put(req.result);
+        }
+      };
+    });
+    renderTasks();
+  };
+
+  const updateStatus = async (id, newStatus) => {
+    await dbOp('tasks', 'readwrite', store => {
+      const req = store.get(id);
+      req.onsuccess = () => { 
+        if(req.result) { 
+          req.result.status = newStatus;
+          if (newStatus === 'inprogress' && req.result.durationMs) { req.result.startedAt = Date.now(); req.result.alarmPlayed = false; } 
+          else { req.result.startedAt = null; }
+          store.put(req.result); 
+        } 
+      };
+    });
+    renderTasks(); 
+  };
+
+  const updateText = async (id, text) => {
+    await dbOp('tasks', 'readwrite', store => {
+      const req = store.get(id);
+      req.onsuccess = () => { if(req.result) { req.result.text = text; store.put(req.result); } };
+    });
+  };
+
+  const togglePin = async (id) => {
+    await dbOp('tasks', 'readwrite', store => {
+      const req = store.get(id);
+      req.onsuccess = () => { if(req.result) { req.result.pinned = !req.result.pinned; store.put(req.result); } };
+    });
+    renderTasks();
+  };
+
+  const deleteTask = async (id, btn) => {
+    const card = btn.closest('.tw-task'); card.classList.add('removing');
+    await dbOp('tasks', 'readwrite', store => store.delete(id)); setTimeout(renderTasks, 200);
+  };
+
+  document.getElementById('task-input').addEventListener('keypress', (e) => { if (e.key === 'Enter') { e.preventDefault(); addTask(); } });
+  initDB().then(() => switchTab('tasks'));
+
+</script>
+</body>
+</html>
